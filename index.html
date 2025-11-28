@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>有聲音的剪刀石頭布</title>
+    <style>
+        /* --- CSS 樣式區 (維持不變) --- */
+        body {
+            font-family: 'Arial', 'Microsoft JhengHei', sans-serif;
+            background-color: #2c3e50;
+            color: white;
+            text-align: center;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+            user-select: none; /* 防止連點選取文字 */
+        }
+
+        .container {
+            width: 90%;
+            max-width: 400px;
+            background: #34495e;
+            padding: 25px 20px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        h1 { margin: 0; font-size: 1.8rem; }
+
+        .scoreboard {
+            background: rgba(0,0,0,0.2);
+            padding: 10px;
+            border-radius: 10px;
+            font-size: 1.1rem;
+        }
+
+        .result-area {
+            min-height: 100px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            background: rgba(255,255,255,0.05);
+            border-radius: 10px;
+        }
+
+        #result-text {
+            font-size: 1.8rem;
+            color: #f1c40f;
+            margin: 0 0 10px 0;
+            text-shadow: 1px 1px 2px black;
+        }
+
+        #move-display {
+            font-size: 1.1rem;
+            color: #bdc3c7;
+            margin: 0;
+        }
+
+        .buttons {
+            display: flex;
+            justify-content: space-around;
+            margin: 10px 0;
+        }
+
+        .btn {
+            font-size: 3.5rem;
+            background: #ecf0f1;
+            border: none;
+            border-radius: 50%;
+            width: 85px;
+            height: 85px;
+            cursor: pointer;
+            transition: transform 0.1s, background 0.2s;
+            box-shadow: 0 5px 0 #bdc3c7;
+            -webkit-tap-highlight-color: transparent; /* 移除手機點擊藍框 */
+        }
+
+        .btn:active {
+            transform: translateY(5px);
+            box-shadow: none;
+            background: #bdc3c7;
+        }
+
+        .reset-btn {
+            padding: 12px;
+            background: #e74c3c;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+        
+        .reset-btn:active { background: #c0392b; }
+        
+        /* 音效開關按鈕 */
+        .sound-toggle {
+            font-size: 0.9rem;
+            color: #bdc3c7;
+            cursor: pointer;
+            margin-top: 5px;
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>剪刀石頭布 ✊✌️🖐️</h1>
+        
+        <div class="scoreboard">
+            <span style="color: #66ccff">玩家: <b id="player-score">0</b></span> 
+            &nbsp;|&nbsp; 
+            <span style="color: #ff9999">電腦: <b id="computer-score">0</b></span>
+        </div>
+
+        <div class="result-area">
+            <h2 id="result-text">準備開始</h2>
+            <p id="move-display">請點擊下方按鈕出拳</p>
+        </div>
+
+        <div class="buttons">
+            <button class="btn" onclick="playGame('rock')">✊</button>
+            <button class="btn" onclick="playGame('scissors')">✌️</button>
+            <button class="btn" onclick="playGame('paper')">🖐️</button>
+        </div>
+        
+        <button class="reset-btn" onclick="resetGame()">重新計分</button>
+        <div class="sound-toggle" onclick="toggleSound()" id="sound-btn">🔊 音效已開啟</div>
+    </div>
+
+    <script>
+        /* --- 音效處理區 (新增的魔法) --- */
+        // 使用 AudioContext 產生電子音，不需要外部 mp3 檔案
+        let audioCtx = null;
+        let isSoundOn = true;
+
+        function initAudio() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioContext();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playTone(type) {
+            if (!isSoundOn) return;
+            initAudio(); // 確保音效引擎啟動
+
+            const oscillator = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+
+            oscillator.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+
+            const now = audioCtx.currentTime;
+
+            if (type === 'win') {
+                // 勝利音效：兩段高音 (叮-咚!)
+                oscillator.type = 'sine';
+                oscillator.frequency.setValueAtTime(500, now);
+                oscillator.frequency.exponentialRampToValueAtTime(800, now + 0.1);
+                gainNode.gain.setValueAtTime(0.3, now);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
+                oscillator.start(now);
+                oscillator.stop(now + 0.4);
+            } else if (type === 'lose') {
+                // 失敗音效：低音鋸齒波 (咘...)
+                oscillator.type = 'sawtooth';
+                oscillator.frequency.setValueAtTime(150, now);
+                oscillator.frequency.linearRampToValueAtTime(100, now + 0.3);
+                gainNode.gain.setValueAtTime(0.2, now);
+                gainNode.gain.linearRampToValueAtTime(0.01, now + 0.3);
+                oscillator.start(now);
+                oscillator.stop(now + 0.3);
+            } else if (type === 'draw') {
+                // 平手音效：中音短促
+                oscillator.type = 'triangle';
+                oscillator.frequency.setValueAtTime(300, now);
+                gainNode.gain.setValueAtTime(0.2, now);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+                oscillator.start(now);
+                oscillator.stop(now + 0.2);
+            }
+        }
+
+        function toggleSound() {
+            isSoundOn = !isSoundOn;
+            const btn = document.getElementById('sound-btn');
+            btn.innerText = isSoundOn ? "🔊 音效已開啟" : "🔇 音效已關閉";
+            if(isSoundOn) initAudio(); // 測試啟動
+        }
+
+        /* --- 遊戲邏輯區 --- */
+        let playerScore = 0;
+        let computerScore = 0;
+
+        function playGame(playerChoice) {
+            // 嘗試啟動音效環境(瀏覽器要求必須在點擊後才能播放聲音)
+            initAudio(); 
+
+            const choices = ['rock', 'scissors', 'paper'];
+            const computerChoice = choices[Math.floor(Math.random() * 3)];
+            
+            const emojiMap = { 'rock': '✊', 'scissors': '✌️', 'paper': '🖐️' };
+
+            let result = "";
+            let resultColor = "#f1c40f";
+
+            // 判斷邏輯
+            if (playerChoice === computerChoice) {
+                result = "平手！ 😐";
+                resultColor = "#bdc3c7";
+                playTone('draw'); // 播放平手音效
+            } else {
+                if (
+                    (playerChoice === 'rock' && computerChoice === 'scissors') ||
+                    (playerChoice === 'scissors' && computerChoice === 'paper') ||
+                    (playerChoice === 'paper' && computerChoice === 'rock')
+                ) {
+                    result = "你贏了！ 🎉";
+                    resultColor = "#2ecc71";
+                    playerScore++;
+                    playTone('win'); // 播放勝利音效
+                } else {
+                    result = "電腦贏了！ 🤖";
+                    resultColor = "#e74c3c";
+                    computerScore++;
+                    playTone('lose'); // 播放失敗音效
+                }
+            }
+
+            // 更新畫面
+            const resultTextEl = document.getElementById('result-text');
+            resultTextEl.innerText = result;
+            resultTextEl.style.color = resultColor;
+
+            document.getElementById('move-display').innerHTML = 
+                `你出 <b>${emojiMap[playerChoice]}</b> <br> 電腦出 <b>${emojiMap[computerChoice]}</b>`;
+            
+            document.getElementById('player-score').innerText = playerScore;
+            document.getElementById('computer-score').innerText = computerScore;
+        }
+
+        function resetGame() {
+            playerScore = 0;
+            computerScore = 0;
+            document.getElementById('player-score').innerText = 0;
+            document.getElementById('computer-score').innerText = 0;
+            
+            const resultTextEl = document.getElementById('result-text');
+            resultTextEl.innerText = "準備開始";
+            resultTextEl.style.color = "#f1c40f";
+            
+            document.getElementById('move-display').innerText = "請點擊下方按鈕出拳";
+            playTone('draw'); // 按重置時也發出一點聲音
+        }
+    </script>
+</body>
+</html>
